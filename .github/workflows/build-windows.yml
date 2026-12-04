@@ -1,0 +1,39 @@
+name: Build KnightDrum (Windows VST3 & Standalone)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Configure (CMake, x64 + Standalone + Tests)
+        run: cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release -DKD_EXTRA_FORMATS=Standalone -DKD_BUILD_TEST_HOST=ON
+
+      - name: Build & Run Workflow Tests
+        shell: bash
+        run: |
+          cmake --build build --config Release --target KnightDrumWorkflowTest --parallel
+          T=$(find build -type f -name KnightDrumWorkflowTest.exe | head -1)
+          "$T" | tee test.log
+          ! grep -q FAIL test.log
+
+      - name: Build VST3 + Standalone
+        run: cmake --build build --config Release --target KnightDrum_VST3 KnightDrum_Standalone --parallel
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v5
+        with:
+          name: KnightDrum-VST3-Windows-x64
+          path: build/KnightDrum_artefacts/Release/VST3/KnightDrum.vst3
+
+      - name: Upload Standalone
+        uses: actions/upload-artifact@v5
+        with:
+          name: KnightDrum-Standalone-Windows-x64
+          path: build/KnightDrum_artefacts/Release/Standalone/KnightDrum.exe
